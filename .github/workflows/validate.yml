@@ -33,6 +33,17 @@ jobs:
               test "$(cat "$RUNNER_TEMP/ch-health")" = OK
               curl --silent --fail --head --max-time 2 http://127.0.0.1:8765/health >/dev/null
               echo "GET and HEAD /health passed"
+              python - <<'PY'
+          import asyncio
+          from fastmcp import Client
+          async def verify():
+              async with Client("http://127.0.0.1:8765/sse") as client:
+                  names={t.name for t in await client.list_tools()}
+                  assert "get_meal_calendar" in names
+                  assert "search_memory" not in names
+          asyncio.run(verify())
+          PY
+              echo "Legacy SSE tool discovery passed"
               exit 0
             fi
             if ! kill -0 "$pid" 2>/dev/null; then break; fi
