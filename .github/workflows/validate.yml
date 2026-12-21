@@ -1,0 +1,41 @@
+name: Validate CoupleHub MCP
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.11'
+      - name: Install and validate
+        run: |
+          python -m pip install -r requirements.txt
+          python -m py_compile server.py
+      - name: Verify local HTTP health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          PORT=8765 python server.py > "$RUNNER_TEMP/couplehub-mcp.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8765/health > "$RUNNER_TEMP/ch-health"; then
+              test "$(cat "$RUNNER_TEMP/ch-health")" = OK
+              curl --silent --fail --head --max-time 2 http://127.0.0.1:8765/health >/dev/null
+              echo "GET and HEAD /health passed"
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          echo "MCP /health did not start or respond" >&2
+          exit 1
