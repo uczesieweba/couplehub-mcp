@@ -14,7 +14,7 @@ class HealthTests(unittest.TestCase):
         with (
             patch.object(SseServerTransport, "connect_sse") as connect_sse,
             patch("server.api") as api,
-            TestClient(mcp.sse_app()) as client,
+            TestClient(mcp.http_app(transport='sse', path='/sse')) as client,
         ):
             for _ in range(100):
                 for method in ("GET", "HEAD"):
