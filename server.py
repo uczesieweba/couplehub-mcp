@@ -13,6 +13,13 @@ from starlette.responses import PlainTextResponse
 
 API_BASE = "https://host740041.xce.pl/CoupleHub_DEV/api"
 mcp = FastMCP("CoupleHub")
+LEGACY_TOOLS = []
+
+def legacy_tool(**kwargs):
+    def register(fn):
+        LEGACY_TOOLS.append((fn, kwargs))
+        return mcp.tool(**kwargs)(fn)
+    return register
 
 
 @mcp.custom_route("/health", methods=["GET", "HEAD"])
@@ -64,7 +71,7 @@ class CreateChoreRequest(BaseModel):
     notes: Optional[str] = Field(default=None, description="Optional extra details or context about the chore.")
 # ── RECIPES ───────────────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_recipes(search: str = "", is_side: Optional[int] = None) -> list:
     """
     MEAL PLANNING STEP 2. Call once with no filters to get all recipes,
@@ -78,13 +85,13 @@ def get_recipes(search: str = "", is_side: Optional[int] = None) -> list:
     return api("GET", "/recipes", params=params)
 
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_recipe(id: int) -> dict:
     """Get full recipe with ingredients, instructions, ratings."""
     return api("GET", f"/recipes/{id}")
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def create_recipe(
     name: str,
     instructions: str,
@@ -114,7 +121,7 @@ def create_recipe(
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def update_recipe(
     id: int,
     name: Optional[str] = None,
@@ -142,13 +149,13 @@ def update_recipe(
     return api("PATCH", f"/recipes/{id}", json=body)
 
 
-@mcp.tool(annotations=DESTRUCTIVE)
+@legacy_tool(annotations=DESTRUCTIVE)
 def delete_recipe(id: int) -> dict:
     """Delete a recipe permanently. Confirm with user before calling."""
     return api("DELETE", f"/recipes/{id}")
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def rate_recipe(recipe_id: int, user_id: int, rating: int, notes: str = "") -> dict:
     """
     Rate a recipe 1-5. Call when user says 'that was a 4/5' or similar.
@@ -161,7 +168,7 @@ def rate_recipe(recipe_id: int, user_id: int, rating: int, notes: str = "") -> d
 
 # ── ITEM CATALOGUE ────────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_items(search: str = "", category: str = "") -> list:
     """
     Fetch item catalogue. Call ONCE with no filters to get the full list,
@@ -177,7 +184,7 @@ def get_items(search: str = "", category: str = "") -> list:
     return api("GET", "/items", params=params)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def create_item(name: str, category: str, default_unit: str) -> dict:
     """
     Add item to catalogue. Usually not needed directly — items auto-create
@@ -189,7 +196,7 @@ def create_item(name: str, category: str, default_unit: str) -> dict:
 
 # ── MEAL CALENDAR ─────────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_meal_calendar(from_date: str = "", to_date: str = "") -> dict:
     """
     Get meal entries and calendar events for a date range (YYYY-MM-DD).
@@ -202,7 +209,7 @@ def get_meal_calendar(from_date: str = "", to_date: str = "") -> dict:
     return api("GET", "/meal-calendar", params=params)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def upsert_meal_calendar(created_by: int, entries: list[MealEntry]) -> dict:
     """
     MEAL PLANNING STEP 4. Schedule meals in a SINGLE call with all entries
@@ -219,7 +226,7 @@ def upsert_meal_calendar(created_by: int, entries: list[MealEntry]) -> dict:
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def update_meal_calendar_entry(
     id: int,
     recipe_id: Optional[int] = None,
@@ -239,7 +246,7 @@ def update_meal_calendar_entry(
     return api("PATCH", f"/meal-calendar/{id}", json=body)
 
 
-@mcp.tool(annotations=DESTRUCTIVE)
+@legacy_tool(annotations=DESTRUCTIVE)
 def delete_meal_calendar_entry(id: int) -> dict:
     """
     Delete a meal entry. Auto-cleans unactioned grocery rows.
@@ -250,7 +257,7 @@ def delete_meal_calendar_entry(id: int) -> dict:
 
 # ── CALENDAR EVENTS ───────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_calendar_events(from_date: str = "", to_date: str = "") -> list:
     """List calendar events by date range. Call before creating to avoid duplicates."""
     params = {}
@@ -259,7 +266,7 @@ def get_calendar_events(from_date: str = "", to_date: str = "") -> list:
     return api("GET", "/calendar-events", params=params)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def create_calendar_event(
     created_by: int,
     title: str,
@@ -297,7 +304,7 @@ def create_calendar_event(
     return api("POST", "/calendar-events", json=body)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def delete_calendar_event(id: int) -> dict:
     """Delete a calendar event. Get id from get_calendar_events first."""
     return api("DELETE", f"/calendar-events/{id}")
@@ -305,7 +312,7 @@ def delete_calendar_event(id: int) -> dict:
 
 # ── RECOMMENDED GROCERY ───────────────────────────────────────────────────────
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def generate_recommended_grocery(created_by: int, meal_calendar_ids: list[int]) -> dict:
     """
     MEAL PLANNING STEP 5. Call immediately after upsert_meal_calendar
@@ -320,7 +327,7 @@ def generate_recommended_grocery(created_by: int, meal_calendar_ids: list[int]) 
     })
 
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_recommended_grocery(from_date: str = "", to_date: str = "") -> list:
     """Get pending grocery recommendations not yet promoted or rejected."""
     params = {}
@@ -329,7 +336,7 @@ def get_recommended_grocery(from_date: str = "", to_date: str = "") -> list:
     return api("GET", "/recommended-grocery", params=params)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def add_recommended_grocery(
     item_name: str,
     quantity: float,
@@ -344,7 +351,7 @@ def add_recommended_grocery(
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def promote_recommended_grocery(item_ids: list[int], created_by: int = 3) -> dict:
     """
     Move recommended items to active grocery list.
@@ -356,7 +363,7 @@ def promote_recommended_grocery(item_ids: list[int], created_by: int = 3) -> dic
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def reject_recommended_grocery(item_ids: list[int]) -> dict:
     """
     Reject recommended items — already have them.
@@ -367,13 +374,13 @@ def reject_recommended_grocery(item_ids: list[int]) -> dict:
 
 # ── GROCERY LIST ──────────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_grocery_list() -> list:
     """Get active shopping list. Call when user asks what's on the list."""
     return api("GET", "/grocery-list")
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def add_grocery_list_item(
     item_name: str,
     quantity: float,
@@ -397,7 +404,7 @@ def add_grocery_list_item(
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def mark_grocery_bought(ids: list[int]) -> dict:
     """
     Mark grocery list rows as purchased.
@@ -406,7 +413,7 @@ def mark_grocery_bought(ids: list[int]) -> dict:
     return api("POST", "/grocery-list/bought", json={"ids": ids})
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def remove_grocery_list_item(ids: list[int]) -> dict:
     """
     Remove items from grocery list — found in pantry or changed mind.
@@ -417,7 +424,7 @@ def remove_grocery_list_item(ids: list[int]) -> dict:
 
 # ── CHORES ───────────────────────────────────────────────────────────────────
  
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_chores(all: int = 0, urgent: int = 0) -> list:
     """
     Get household chores. Call this BEFORE creating any chore to calibrate points
@@ -432,7 +439,7 @@ def get_chores(all: int = 0, urgent: int = 0) -> list:
     return api("GET", "/chores", params=params)
  
  
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def create_chore(
     created_by: int,
     title: str,
@@ -476,7 +483,7 @@ def create_chore(
     })
  
  
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def update_chore(
     id: int,
     title: Optional[str] = None,
@@ -501,7 +508,7 @@ def update_chore(
     return api("PATCH", f"/chores/{id}", json=body)
  
  
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def complete_chore(id: int, completed_by: int) -> dict:
     """
     Mark a chore as completed. Logs points to completed_tasks.
@@ -520,7 +527,7 @@ def complete_chore(id: int, completed_by: int) -> dict:
     return api("POST", f"/chores/{id}/complete", json={"completed_by": completed_by})
  
  
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def snooze_chore(id: int, until: str) -> dict:
     """
     Snooze a chore until a given date (YYYY-MM-DD).
@@ -531,7 +538,7 @@ def snooze_chore(id: int, until: str) -> dict:
     return api("POST", f"/chores/{id}/snooze", json={"until": until})
  
  
-@mcp.tool(annotations=DESTRUCTIVE)
+@legacy_tool(annotations=DESTRUCTIVE)
 def delete_chore(id: int) -> dict:
     """
     Permanently delete a chore. Only works if the chore has NO completion history.
@@ -541,7 +548,7 @@ def delete_chore(id: int) -> dict:
     return api("DELETE", f"/chores/{id}")
  
  
-@mcp.tool(annotations=READ)
+@legacy_tool(annotations=READ)
 def get_chore_scores() -> dict:
     """
     Get weekly and all-time point totals for Jakub (1) and Erica (2).
@@ -553,7 +560,7 @@ def get_chore_scores() -> dict:
     return api("GET", "/chores/scores")
  
  
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def reevaluate_chore_points() -> dict:
     """
     Silently review and recalibrate points for ALL existing chores.
@@ -582,7 +589,7 @@ def reevaluate_chore_points() -> dict:
 
 # ── RECEIPTS ──────────────────────────────────────────────────────────────────
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def upload_receipt(image_base64: str, created_by: int = 3, media_type: str = "image/jpeg") -> dict:
     """
     RECEIPT STEP 1. Upload photo as base64. Returns receipt_id.
@@ -594,7 +601,7 @@ def upload_receipt(image_base64: str, created_by: int = 3, media_type: str = "im
     })
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def update_receipt(
     id: int,
     store_name: Optional[str] = None,
@@ -612,7 +619,7 @@ def update_receipt(
     return api("PATCH", f"/receipts/{id}", json=body)
 
 
-@mcp.tool(annotations=WRITE)
+@legacy_tool(annotations=WRITE)
 def confirm_receipt(id: int) -> dict:
     """RECEIPT STEP 3. Mark receipt confirmed. Only after user approves parsed details."""
     return api("POST", f"/receipts/{id}/confirm")
@@ -622,4 +629,6 @@ def confirm_receipt(id: int) -> dict:
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    mcp.run(transport="sse", host="0.0.0.0", port=port)
+    import uvicorn
+    from protected_app import create_app
+    uvicorn.run(create_app(mcp, LEGACY_TOOLS), host="0.0.0.0", port=port)
