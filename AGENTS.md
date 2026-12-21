@@ -5,3 +5,5 @@
 - Use the Validate CoupleHub MCP workflow; deploy only after its checks pass, and verify the live Render service and a read-only CoupleHub API call before declaring a deployment healthy.
 - render.yaml defines branch, build and start commands, healthCheckPath and CI-gated auto deploy. Existing non-Blueprint dashboard settings must be synchronized separately; never create a duplicate service.
 - Do not log tokens or modify Teddy. Website deployments belong in couplehub-dev.
+
+- Memory tools are only registered on the OAuth-protected /mcp endpoint, never on the existing unauthenticated /sse. The protected endpoint includes the legacy tools for convenience. Require Auth0 scopes openid and memory:access, exact approved redirect URLs, stable domain-separated signing and encryption keys, and encrypted OAuth state on Hostido. Do not expose the server-to-server memory key. Missing or invalid auth config disables memory without disabling the existing legacy service.
