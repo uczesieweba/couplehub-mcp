@@ -1,4 +1,4 @@
-"""OAuth-protected /mcp plus the unchanged public legacy /sse routes."""
+"""Authenticated CoupleHub tools, with health checks independent of OAuth."""
 import json
 import os
 import re
@@ -9,9 +9,20 @@ from fastmcp.server.auth.providers.auth0 import Auth0Provider
 from starlette.applications import Starlette
 from oauth_storage import HostidoOAuthStore, derive_key
 from memory_tools import register_memory_tools
+from training_tools import register_training_tools
+from starlette.responses import PlainTextResponse
 from keep_awake import KEEP_AWAKE_PATHS
 
 class CoupleHubAuth0Provider(Auth0Provider):
+    async def load_access_token(self, token):
+        verified = await super().load_access_token(token)
+        if verified and "CH_HOUSEHOLD_SUBJECTS" in os.environ:
+            subjects = json.loads(os.getenv("CH_HOUSEHOLD_SUBJECTS", "[]"))
+            subject = (verified.claims or {}).get("sub")
+            if not subject or not isinstance(subjects, list) or subject not in subjects:
+                return None
+        return verified
+
     def _build_upstream_authorize_url(self, txn_id: str, transaction: dict) -> str:
         scopes = transaction.get("scopes") or self.required_scopes
         if set(self.required_scopes).issubset(scopes) and "offline_access" not in scopes:
@@ -58,14 +69,25 @@ def create_protected_server(legacy_tools, provider):
     for fn, kwargs in legacy_tools:
         secure.tool(**kwargs)(fn)
     register_memory_tools(secure)
+    register_training_tools(secure)
     return secure
 
 def create_app(legacy, legacy_tools, provider_factory=auth_provider):
     old_app = legacy.http_app(transport="sse", path="/sse")
+    if os.getenv("RENDER") or os.getenv("CH_MEMORY_API_KEY") or os.getenv("CH_PRIVATE_HOUSEHOLD") == "1":
+        # Block anonymous transport even during a provider outage. Local
+        # discovery without credentials can list schemas but cannot call APIs.
+        public = old_app
+        async def private_legacy(scope, receive, send):
+            if scope["type"] == "http" and scope.get("path") not in KEEP_AWAKE_PATHS | {"/health"}:
+                return await PlainTextResponse("Authentication required", status_code=403)(scope, receive, send)
+            return await public(scope, receive, send)
+        private_legacy.lifespan = public.lifespan
+        old_app = private_legacy
     try:
         provider = provider_factory()
     except Exception as exc:
-        # Auth config must not affect the legacy calendar. Memory remains unavailable.
+        # A configuration outage must not grant access via legacy routes.
         print("Memory authentication configuration failed:", type(exc).__name__, flush=True)
         provider = None
     if provider is None:

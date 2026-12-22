@@ -1,21 +1,21 @@
 """Memory tools registered only on the OAuth-protected server."""
-import os
 from typing import Any
 import httpx
 from mcp.types import ToolAnnotations
-from oauth_storage import API_BASE
+from oauth_storage import API_BASE, household_headers
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 UPDATE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True)
 
 def memory_api(method, path, **kwargs):
-    key = os.environ.get("CH_MEMORY_API_KEY","")
-    if len(key) < 32:
-        raise RuntimeError("Memory server is not configured")
+    headers = household_headers()
     try:
         with httpx.Client(timeout=20, follow_redirects=False) as client:
-            response = client.request(method, API_BASE+path, headers={"X-CH-Memory-Key": key}, **kwargs)
+            response = client.request(method, API_BASE+path, headers=headers, **kwargs)
+            if response.status_code == 403:
+                raise PermissionError("Link this connector in your CoupleHub Training account: "
+                                      + headers["X-CH-Training-Subject"])
             response.raise_for_status()
             return response.json()
     except httpx.HTTPStatusError as exc:
@@ -29,7 +29,9 @@ def register_memory_tools(server):
         params = {"limit": max(1,min(limit,100)), "offset":max(0,offset), "include_archived":int(include_archived)}
         if search: params["search"]=search
         if category: params["category"]=category
-        return memory_api("GET","/memory",params=params)
+        result = memory_api("GET","/memory",params=params)
+        result["connector_id"] = household_headers()["X-CH-Training-Subject"]
+        return result
 
     @server.tool(annotations=READ)
     def get_memory(id: int) -> dict:
