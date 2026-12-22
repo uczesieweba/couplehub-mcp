@@ -58,7 +58,10 @@ class AppTests(unittest.TestCase):
             secure=create_protected_server(LEGACY_TOOLS,test_auth())
             async with Client(secure) as client:
                 private={t.name for t in await client.list_tools()}
-            training = {"get_training_programmes", "get_workout_sessions", "get_workout_session", "get_training_progress", "get_couplehub_connector_id"}
+            training = {"get_training_programmes", "get_workout_sessions", "get_workout_session", "get_training_progress", "get_couplehub_connector_id",
+                        "get_progression_groups", "get_progression_history", "update_workout_session",
+                        "delete_workout_session", "update_training_programme", "link_exercise_progression",
+                        "unlink_exercise_progression", "update_progression_rules"}
             self.assertFalse(public & training)
             self.assertEqual(private-public,training | {"search_memory","get_memory","save_memory","update_memory","link_memories","archive_memory"})
             self.assertIn("get_meal_calendar",public)
