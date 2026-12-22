@@ -18,6 +18,15 @@ This checks that the server is responding; it does not check database availabili
 After deploying, switch any existing uptime monitor from `/sse` to `/health`.
 Keep ChatGPT and Claude connections on `/sse` as before.
 
+## Optional browser keep-awake page
+
+Open `https://couplehub-mcp.onrender.com/keep-awake` to send an immediate `/health`
+request, then one every 15 minutes while the page is running. Pause or close it
+when finished. It does not use credentials or probe the MCP connections. Browser
+suspension, device sleep and the 15-minute idle threshold can still cause delays;
+this does not fix OAuth or downstream API errors. Both free services in a workspace
+share the free instance-hour allowance, so avoid running both continuously.
+
 ## Connect to ChatGPT
 
 In ChatGPT settings → Connectors (or Tools) → Add MCP server:

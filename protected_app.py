@@ -9,6 +9,7 @@ from fastmcp.server.auth.providers.auth0 import Auth0Provider
 from starlette.applications import Starlette
 from oauth_storage import HostidoOAuthStore, derive_key
 from memory_tools import register_memory_tools
+from keep_awake import KEEP_AWAKE_PATHS
 
 class CoupleHubAuth0Provider(Auth0Provider):
     def _build_upstream_authorize_url(self, txn_id: str, transaction: dict) -> str:
@@ -82,7 +83,7 @@ def create_app(legacy, legacy_tools, provider_factory=auth_provider):
         if scope["type"] == "lifespan":
             return await lifecycle(scope, receive, send)
         path = scope.get("path","")
-        if path in {"/health","/sse","/sse/","/messages"} or path.startswith("/messages/"):
+        if path in KEEP_AWAKE_PATHS or path in {"/health","/sse","/sse/","/messages"} or path.startswith("/messages/"):
             return await old_app(scope,receive,send)
         return await new_app(scope,receive,send)
     return combined

@@ -10,9 +10,11 @@ from pydantic import BaseModel, Field
 from mcp.types import ToolAnnotations
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
+from keep_awake import register_keep_awake
 
 API_BASE = "https://host740041.xce.pl/CoupleHub_DEV/api"
 mcp = FastMCP("CoupleHub")
+register_keep_awake(mcp)
 LEGACY_TOOLS = []
 
 def legacy_tool(**kwargs):
