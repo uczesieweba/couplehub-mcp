@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoupleHub keep-awake</title>
+  <link rel="stylesheet" href="/keep-awake.css">
+  <script src="/keep-awake.js" defer></script>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">C</div>
+    <h1>CoupleHub keep-awake</h1>
+    <p id="status" role="status" aria-live="polite">Starting…</p>
+    <p id="last-request">Waiting for the first request.</p>
+    <p>Automatically checks the server every 15 minutes while this page is running.</p>
+    <div class="actions">
+      <button id="ping" type="button">Send request now</button>
+      <button id="toggle" type="button">Pause</button>
+    </div>
+    <aside>Keep this tab open while using CoupleHub. Sleeping devices and background tabs can delay checks. This checks server liveness only, not the database or your sign-in. Close or pause the page when no longer needed to conserve the shared Render free-tier allowance.</aside>
+  </main>
+</body>
+</html>
