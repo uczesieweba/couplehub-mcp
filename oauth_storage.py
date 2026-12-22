@@ -4,7 +4,10 @@ import hashlib
 import hmac
 import json
 import math
+import os
+import re
 import time
+from fastmcp.server.dependencies import get_access_token
 from cryptography.fernet import Fernet
 import httpx
 
@@ -12,6 +15,20 @@ API_BASE = "https://host740041.xce.pl/CoupleHub_DEV/api"
 
 def derive_key(secret: str, label: bytes) -> bytes:
     return base64.urlsafe_b64encode(hmac.new(secret.encode(), label, hashlib.sha256).digest())
+
+
+def household_headers() -> dict[str, str]:
+    """Bind API calls to the verified user. The pairing ID alone grants no access."""
+    token = get_access_token()
+    subject = (getattr(token, "claims", None) or {}).get("sub")
+    secret = os.environ.get("CH_MEMORY_API_KEY", "")
+    if (not isinstance(subject, str) or not re.fullmatch(r"[\x21-\x7e]{1,191}", subject)
+            or not {"openid", "memory:access"}.issubset(token.scopes or []) or len(secret) < 32):
+        raise PermissionError("Sign in with a household account.")
+    key = derive_key(secret, b"couplehub-pairing-id-v1")
+    pairing_id = "ch_" + hmac.new(key, subject.encode(), hashlib.sha256).hexdigest()[:32]
+    return {"X-CH-Memory-Key": secret, "X-CH-Training-Subject": pairing_id}
+
 
 class HostidoOAuthStore:
     def __init__(self, backend_key: str, client_secret: str, transport=None):

@@ -58,6 +58,8 @@ class AppTests(unittest.TestCase):
             secure=create_protected_server(LEGACY_TOOLS,test_auth())
             async with Client(secure) as client:
                 private={t.name for t in await client.list_tools()}
-            self.assertEqual(private-public,{"search_memory","get_memory","save_memory","update_memory","link_memories","archive_memory"})
+            training = {"get_training_programmes", "get_workout_sessions", "get_workout_session", "get_training_progress", "get_couplehub_connector_id"}
+            self.assertFalse(public & training)
+            self.assertEqual(private-public,training | {"search_memory","get_memory","save_memory","update_memory","link_memories","archive_memory"})
             self.assertIn("get_meal_calendar",public)
         asyncio.run(verify())

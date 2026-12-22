@@ -11,6 +11,7 @@ from mcp.types import ToolAnnotations
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from keep_awake import register_keep_awake
+from oauth_storage import household_headers
 
 API_BASE = "https://host740041.xce.pl/CoupleHub_DEV/api"
 mcp = FastMCP("CoupleHub")
@@ -37,8 +38,11 @@ DESTRUCTIVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True,  idempot
 
 
 def api(method: str, path: str, **kwargs):
-    with httpx.Client(timeout=15) as client:
+    kwargs["headers"] = household_headers()
+    with httpx.Client(timeout=15, follow_redirects=False) as client:
         r = client.request(method, f"{API_BASE}{path}", **kwargs)
+        if r.status_code == 403:
+            raise PermissionError("Link your protected connector in CoupleHub Training.")
         r.raise_for_status()
         return r.json()
 
