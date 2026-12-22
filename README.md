@@ -20,9 +20,11 @@ Keep ChatGPT and Claude connections on `/sse` as before.
 
 ## Optional browser keep-awake page
 
-Open `https://couplehub-mcp.onrender.com/keep-awake` to send an immediate `/health`
-request, then one every 15 minutes while the page is running. Pause or close it
-when finished. It does not use credentials or probe the MCP connections. Browser
+Open `https://couplehub-mcp.onrender.com/keep-awake` to send a `/health`
+request immediately and every 15 minutes while the page is running between
+08:00 and 20:00 Australia/Melbourne (DST aware). Automatic and manual probes
+are disabled overnight, resuming after 08:00 if the page is still open and not
+manually paused. Pause or close it when finished. It does not use credentials or probe the MCP connections. Browser
 suspension, device sleep and the 15-minute idle threshold can still cause delays;
 this does not fix OAuth or downstream API errors. Both free services in a workspace
 share the free instance-hour allowance, so avoid running both continuously.
