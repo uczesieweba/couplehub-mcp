@@ -11,7 +11,7 @@ from protected_app import CoupleHubAuth0Provider, create_app
 from server import LEGACY_TOOLS, mcp, api
 from memory_tools import memory_api
 from oauth_storage import household_headers
-from training_tools import training_read
+from training_tools import training_read, training_write
 
 
 def token(sub):
@@ -45,6 +45,25 @@ class TrainingTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unavailable") as err:
                 training_read("sessions")
             self.assertNotIn("private records", str(err.exception))
+
+    def test_confirmed_training_writes_use_only_bound_identity(self):
+        with patch("httpx.post") as post:
+            with self.assertRaises(ValueError):
+                training_write("groups", False)
+            with patch("oauth_storage.get_access_token", return_value=None):
+                with self.assertRaises(PermissionError):
+                    training_write("groups", True)
+            post.assert_not_called()
+            with patch("oauth_storage.get_access_token", return_value=token("auth0|one")):
+                post.return_value = httpx.Response(200, json={"version": 2}, request=httpx.Request("POST","https://example.invalid"))
+                self.assertEqual(training_write("groups", True, version=1), {"version": 2})
+                self.assertEqual(post.call_args.kwargs["headers"]["X-CH-Training-Subject"],
+                                 household_headers()["X-CH-Training-Subject"])
+                self.assertEqual(post.call_args.kwargs["json"], {"version": 1, "confirmed": True})
+                post.return_value = httpx.Response(403, text="sensitive body", request=httpx.Request("POST","https://example.invalid"))
+                with self.assertRaises(RuntimeError) as err:
+                    training_write("groups", True)
+                self.assertNotIn("sensitive body", str(err.exception))
 
     def test_private_mode_without_auth0(self):
         with TestClient(create_app(mcp, LEGACY_TOOLS, provider_factory=lambda: None)) as client:
