@@ -6,7 +6,9 @@ KEEP_AWAKE_PATHS = frozenset({"/keep-awake", "/keep-awake.js", "/keep-awake.css"
 ASSETS = Path(__file__).resolve().parent / "keep_awake_assets"
 HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
            "Referrer-Policy": "no-referrer"}
-CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; "
+       "connect-src 'self' https://ted-mcp-43yo.onrender.com/health; "
+       "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 
 def register_keep_awake(server):
     @server.custom_route("/keep-awake", methods=["GET"])

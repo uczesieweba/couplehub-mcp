@@ -18,16 +18,24 @@ This checks that the server is responding; it does not check database availabili
 After deploying, switch any existing uptime monitor from `/sse` to `/health`.
 Keep ChatGPT and Claude connections on `/sse` as before.
 
-## Optional browser keep-awake page
+## Shared keep-awake tab
 
-Open `https://couplehub-mcp.onrender.com/keep-awake` to send a `/health`
-request immediately and every 15 minutes while the page is running between
-08:00 and 20:00 Australia/Melbourne (DST aware). Automatic and manual probes
-are disabled overnight, resuming after 08:00 if the page is still open and not
-manually paused. Pause or close it when finished. It does not use credentials or probe the MCP connections. Browser
-suspension, device sleep and the 15-minute idle threshold can still cause delays;
-this does not fix OAuth or downstream API errors. Both free services in a workspace
-share the free instance-hour allowance, so avoid running both continuously.
+Leave one tab open at https://couplehub-mcp.onrender.com/keep-awake for
+Teddy and CoupleHubMemory. Close old tabs first. Each service gets a fresh
+random interval of 12–14 minutes between starts. Automatic and manual checks
+pause from midnight until 6 am Australia/Melbourne, including daylight saving.
+Use Pause to stop both services until you select Resume. Browser suspension
+and device sleep can delay the next request. Missed checks are never replayed.
+
+The tab checks only the two public health endpoints without credentials.
+It does not check OAuth or database availability. A visible HTTP 429 delays
+that service at least until its next scheduled check and honours a longer
+Retry-After. Browser storage on this origin shares check times and pause state
+across tabs. The dashboard works in a single tab even if storage is blocked.
+
+Both services share Render's 750 free instance hours. Keeping both awake
+for 18 hours every day would use about 1,116 hours in a 31-day month.
+[Check actual usage in Render](https://dashboard.render.com/billing#included-usage).
 
 ## Connect to ChatGPT
 
