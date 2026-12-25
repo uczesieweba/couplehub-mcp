@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoupleHub photo</title>
+<style>
+:root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+body { margin: 0; padding: 12px; }
+figure { margin: 0; }
+img { display: block; max-width: 100%; max-height: 650px; width: auto; height: auto; margin: auto; object-fit: contain; border-radius: 8px; }
+img[hidden] { display: none; }
+figcaption { margin-top: 8px; overflow-wrap: anywhere; }
+#status { margin: 8px 0; }
+</style>
+</head>
+<body>
+<figure>
+<img id="photo" alt="Household memory attachment" hidden>
+<figcaption id="caption"></figcaption>
+</figure>
+<p id="status" role="status">Loading saved photo…</p>
+<script>
+(() => {
+  const photo = document.querySelector("#photo");
+  const caption = document.querySelector("#caption");
+  const status = document.querySelector("#status");
+  const types = new Set(["image/jpeg", "image/png", "image/webp"]);
+  const maxEncoded = 4 * Math.ceil(5 * 1024 * 1024 / 3);
+  let shown = false;
+  function notify(method, params) {
+    window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+  }
+  function resize() {
+    notify("ui/notifications/size-changed", { height: Math.ceil(document.documentElement.scrollHeight) });
+  }
+  function update(result) {
+    if (!result || result.isError) return;
+    const meta = result._meta || {};
+    // Private tool-result metadata supports clients that omit image blocks from model context.
+    const item = meta.couplehubPhoto || (Array.isArray(result.content) && result.content.find(x => x.type === "image"));
+    const info = result.structuredContent || {};
+    if (!item || !types.has(item.mimeType) || typeof item.data !== "string" ||
+        !item.data.length || item.data.length > maxEncoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(item.data)) {
+      if (!shown) status.textContent = "The image was not supplied to this viewer. Try the photo request again.";
+      return;
+    }
+    shown = true;
+    caption.textContent = info.description || info.filename || "Saved household photo";
+    photo.alt = caption.textContent;
+    photo.onload = () => { photo.hidden = false; status.hidden = true; resize(); };
+    photo.onerror = () => { photo.hidden = true; status.hidden = false; status.textContent = "Could not decode the saved image."; resize(); };
+    photo.src = "data:" + item.mimeType + ";base64," + item.data;
+  }
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
+    const msg = event.data;
+    if (msg.id === 1 && !msg.error) {
+      notify("ui/notifications/initialized", {});
+      resize();
+    }
+    if (msg.method === "ui/notifications/tool-result") update(msg.params);
+  });
+  // Compatibility with ChatGPT hosts implementing the older component bridge.
+  function fromLegacy() {
+    if (window.openai?.toolResponseMetadata || window.openai?.toolOutput) {
+      update({ _meta: window.openai.toolResponseMetadata, structuredContent: window.openai.toolOutput });
+    }
+  }
+  window.addEventListener("openai:set_globals", fromLegacy);
+  fromLegacy();
+  window.parent.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {
+    appInfo: {name:"CoupleHub photo", version:"1.0.0"},
+    appCapabilities: {},
+    protocolVersion:"2026-01-26"
+  }}, "*");
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(document.body);
+})();
+</script>
+</body>
+</html>
