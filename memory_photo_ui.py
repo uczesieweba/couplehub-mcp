@@ -1,7 +1,6 @@
 """Static private MCP photo viewer. The resource never includes household data."""
 from pathlib import Path
-from dataclasses import replace
-from fastmcp.server.middleware import Middleware
+from mcp.types import ReadResourceRequest, ReadResourceResult
 
 PHOTO_UI_URI = "ui://couplehub/memory-photo-v1.html"
 PHOTO_UI_MIME = "text/html;profile=mcp-app"
@@ -18,17 +17,21 @@ PHOTO_TOOL_META = {
     "openai/toolInvocation/invoked": "Saved photo retrieved",
 }
 
-class PhotoResourceMetadata(Middleware):
-    # FastMCP 2.14.7 advertises resource metadata on list_resources but doesn't
-    # copy it onto read_resource contents. Carry it through for this static UI.
-    async def on_read_resource(self, context, call_next):
-        contents = await call_next(context)
-        if str(context.message.uri) == PHOTO_UI_URI:
-            return [replace(item, meta=PHOTO_UI_META) for item in contents]
-        return contents
-
 def register_photo_viewer(server):
-    server.add_middleware(PhotoResourceMetadata())
+    # FastMCP 2.14.7 drops resource-content metadata when serializing its
+    # read handler. Decorate that existing handler for this exact static URI.
+    # The original handler still resolves requests and enforces normal access.
+    handlers = server._mcp_server.request_handlers
+    original_read = handlers[ReadResourceRequest]
+
+    async def read_with_photo_metadata(request):
+        response = await original_read(request)
+        if str(request.params.uri) == PHOTO_UI_URI and isinstance(response.root, ReadResourceResult):
+            for item in response.root.contents:
+                item.meta = PHOTO_UI_META
+        return response
+
+    handlers[ReadResourceRequest] = read_with_photo_metadata
 
     @server.resource(PHOTO_UI_URI, name="couplehub-memory-photo", mime_type=PHOTO_UI_MIME, meta=PHOTO_UI_META)
     def memory_photo_viewer() -> str:
