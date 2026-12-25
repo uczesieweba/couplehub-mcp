@@ -33,6 +33,14 @@ that service at least until its next scheduled check and honours a longer
 Retry-After. Browser storage on this origin shares check times and pause state
 across tabs. The dashboard works in a single tab even if storage is blocked.
 
+Open **Response details** for the request time, duration, expected value,
+HTTP status, selected headers and the first 65,536 characters of the body.
+If the browser blocks a response, the report shows the browser error instead.
+Failed checks expand automatically. The most recent failure stays in the
+report after recovery until the tab is reloaded or closed. **Copy details**
+copies the report without another request. The tab keeps response data in
+memory only. Review any unexpected content before sharing it.
+
 Both services share Render's 750 free instance hours. Keeping both awake
 for 18 hours every day would use about 1,116 hours in a 31-day month.
 [Check actual usage in Render](https://dashboard.render.com/billing#included-usage).

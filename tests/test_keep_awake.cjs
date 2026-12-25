@@ -21,15 +21,18 @@ async function setup(start, storage = new Map()) {
       addEventListener: (event, fn) => { listeners[event] = fn; },
     },
     window: {addEventListener: (event, fn) => { listeners[event] = fn; }},
-    navigator: {locks: {request: async (_name, _opts, cb) => cb({})}},
+    navigator: {
+      locks: {request: async (_name, _opts, cb) => cb({})},
+      clipboard: {writeText: async value => {fields.clipboard = value;}}
+    },
     localStorage: {getItem: key => storage.get(key) ?? null, setItem: (key,val) => storage.set(key,val)},
     Math: {random: () => random.shift() ?? 0.5, floor: Math.floor, max: Math.max, min: Math.min},
     setTimeout: fn => { timer = fn; }, clearTimeout: () => {},
-    AbortSignal, Date: Clock, Intl,
+    AbortSignal, Date: Clock, Intl, URL, location:{origin:'https://couplehub-mcp.onrender.com'},
     fetch: async (url, options) => {
       requests.push({url, options, now});
       if (responses.has(url)) return responses.get(url)();
-      return {ok:true, status:200, text:async () => 'OK', json:async () => ({status:'ok'})};
+      return url === TED ? Response.json({status:'ok'}) : new Response('OK');
     }
   });
   await flush();
@@ -110,7 +113,7 @@ test('manual pause persists through reload and morning, no duplicate catch-up ch
 test('429 honours retry-after for one service across manual checks and reloads', async () => {
   const storage = new Map();
   const h = await setup('2027-01-08T08:00:00+11:00',storage);
-  h.responses.set(TED, () => ({status:429, headers: new Headers({'Retry-After':'1800'})}));
+  h.responses.set(TED, () => new Response('Busy', {status:429, headers:{'Retry-After':'1800'}}));
   await h.advance(720);
   assert.equal(h.fields['ted-status'].textContent, 'Rate limited (429)');
   assert.equal(h.fields['ted-next'].textContent, '08:42:00');
@@ -126,8 +129,8 @@ test('429 honours retry-after for one service across manual checks and reloads',
 
 test('HTTP date, missing Retry-After, and a cold-start failure do not cause retry loops', async () => {
   const h = await setup('2027-01-08T10:59:00Z');
-  h.responses.set(TED, () => ({status:429, headers:new Headers({'Retry-After':'Fri, 08 Jan 2027 11:30:00 GMT'})}));
-  h.responses.set(HUB, () => ({status:429, headers:new Headers()}));
+  h.responses.set(TED, () => new Response('Busy', {status:429, headers:{'Retry-After':'Fri, 08 Jan 2027 11:30:00 GMT'}}));
+  h.responses.set(HUB, () => new Response('Busy', {status:429}));
   h.fields.ping.onclick();
   await flush();
   assert.equal(h.fields['ted-next'].textContent,'22:30:00');
@@ -135,7 +138,7 @@ test('HTTP date, missing Retry-After, and a cold-start failure do not cause retr
   h.responses.clear();
   h.responses.set(HUB, () => { throw new TypeError('unreachable'); });
   await h.advance(780);
-  assert.equal(h.fields['hub-status'].textContent,'Check failed');
+  assert.equal(h.fields['hub-status'].textContent,'No response');
   h.listeners.focus();
   await flush();
   assert.deepEqual(h.urls(), [TED,HUB,TED,HUB,HUB]);
@@ -148,15 +151,87 @@ test('a slow or invalid response cannot overlap requests or claim a healthy resu
   const h = await setup('2027-01-08T07:00:00+11:00');
   let complete;
   h.responses.set(TED, () => new Promise(resolve => {complete=resolve;}));
-  h.responses.set(HUB, () => ({ok:true, status:200, text:async () => '<html>Starting</html>'}));
+  h.responses.set(HUB, () => new Response('<html>Starting</html>', {headers:{'content-type':'text/html'}}));
   await h.advance(840);
-  assert.equal(h.fields['hub-status'].textContent, 'Unexpected response');
+  assert.equal(h.fields['hub-status'].textContent, 'HTTP 200 · HTML page');
   h.listeners.focus();
   h.fields.ping.onclick();
   await h.advance(50);
   assert.deepEqual(h.urls(),[TED,HUB,TED,HUB]);
-  complete({status:503, ok:false});
+  complete(new Response('Try again later', {status:503}));
   await flush();
   assert.equal(h.fields['ted-status'].textContent,'HTTP 503');
   assert.equal(h.fields['ted-last'].textContent,'07:00:00');
+});
+
+test('details include the actual response and timing, no extra calls or secrets in storage', async () => {
+  const storage = new Map();
+  const h = await setup('2027-01-01T20:24:00Z',storage);
+  const html = '<html><title>Starting</title><script>throw 123</script></html>';
+  h.responses.set(HUB, () => new Response(html, {headers:{
+    'content-type':'text/html', 'rndr-id':'example-123', 'set-cookie':'sensitive',
+    'authorization':'secret', 'x-private-key':'confidential'
+  }}));
+  h.responses.set(TED, () => new Response('bad json', {headers:{'content-type':'application/json'}}));
+  h.fields.ping.onclick();
+  await flush();
+  const report = h.fields['hub-report'].textContent;
+  assert.equal(h.fields['hub-details'].open, true);
+  assert.match(report, /HTTP 200 · HTML page/);
+  assert.match(report, /GET https:\/\/couplehub-mcp\.onrender\.com\/health/);
+  assert.match(report, /2027-01-01T20:24:00.000Z \(07:24:00 Melbourne\)/);
+  assert.match(report, /Duration 0 ms/);
+  assert.match(report, /Expected plain text "OK"/);
+  assert.match(report, /rndr-id: example-123/);
+  assert.ok(report.includes(html));
+  assert.doesNotMatch(report, /sensitive|confidential|secret/);
+  assert.equal(h.fields['ted-status'].textContent, 'HTTP 200 · Invalid JSON');
+  assert.match(h.fields['ted-report'].textContent, /bad json/);
+  assert.doesNotMatch([...storage.values()].join(' '), /example-123|<html>|bad json/);
+  await h.fields['hub-copy'].onclick();
+  assert.equal(h.fields.clipboard, report);
+  assert.equal(h.requests.length,4);
+  h.responses.clear();
+  await h.advance(840);
+  assert.equal(h.fields['hub-status'].textContent,'Responding');
+  assert.equal(h.fields['hub-details'].open,false);
+  assert.match(h.fields['hub-report'].textContent,/Response body\n"OK"/);
+  assert.ok(h.fields['hub-report'].textContent.endsWith(report));
+});
+
+test('distinguish empty, wrong, rate-limited, and inaccessible responses', async () => {
+  const h = await setup('2027-01-02T08:00:00+11:00');
+  h.responses.set(HUB, () => new Response(null,{status:204}));
+  h.responses.set(TED, () => Response.json({status:'failed'}));
+  await h.advance(840);
+  assert.equal(h.fields['hub-status'].textContent,'HTTP 204 · Empty body');
+  assert.match(h.fields['hub-report'].textContent,/Response body\n""/);
+  assert.equal(h.fields['ted-status'].textContent,'HTTP 200 · Status mismatch');
+  assert.ok(h.fields['ted-report'].textContent.includes('Response body\n{"status":"failed"}'));
+  h.responses.set(HUB, () => new Response('Busy\n'));
+  h.responses.set(TED, () => {throw new DOMException('Timed out','TimeoutError');});
+  await h.advance(840);
+  assert.equal(h.fields['hub-status'].textContent,'HTTP 200 · Text mismatch');
+  assert.ok(h.fields['hub-report'].textContent.includes('"Busy\\n"'));
+  assert.match(h.fields['ted-report'].textContent,/90-second timeout expired/);
+  assert.match(h.fields['ted-report'].textContent,/No HTTP status/);
+  h.responses.set(HUB, () => new Response('Too many requests',{status:429,headers:{'Retry-After':'1800'}}));
+  h.responses.set(TED, () => new Response('x'.repeat(80000), {status:502}));
+  await h.advance(840);
+  assert.match(h.fields['hub-report'].textContent,/retry-after: 1800/);
+  assert.match(h.fields['hub-report'].textContent,/Too many requests/);
+  assert.match(h.fields['ted-report'].textContent,/Showing the first 65536 of 80000/);
+});
+
+test('old shared summaries cannot be mistaken for a captured body on reload', async () => {
+  const h = await setup('2027-01-01T20:24:00Z',new Map([
+    ['keep-awake-v2:hub', JSON.stringify({next: Date.parse('2027-01-01T20:37:00Z'), result:'Unexpected response'})]
+  ]));
+  assert.equal(h.fields['hub-status'].textContent,'Earlier check failed');
+  assert.equal(h.fields['hub-details'].hidden,true);
+  assert.match(h.fields['hub-reason'].textContent,/Check now/);
+  h.fields.ping.onclick();
+  await flush();
+  assert.equal(h.fields['hub-details'].hidden,false);
+  assert.equal(h.fields['hub-reason'].hidden,true);
 });
