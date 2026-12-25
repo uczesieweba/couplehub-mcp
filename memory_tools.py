@@ -5,6 +5,7 @@ import json
 from fastmcp.tools.tool import ToolResult
 from mcp.types import ImageContent, TextContent
 from memory_files import OpenAIFile, download_photo, IMAGE_TYPES, MAX_PHOTO_BYTES
+from memory_photo_ui import register_photo_viewer, PHOTO_TOOL_META
 import httpx
 from mcp.types import ToolAnnotations
 from oauth_storage import API_BASE, household_headers
@@ -28,6 +29,7 @@ def memory_api(method, path, **kwargs):
         raise RuntimeError(f"Memory API returned HTTP {exc.response.status_code}") from None
 
 def register_memory_tools(server):
+    register_photo_viewer(server)
     @server.tool(annotations=READ)
     def search_memory(search: str = "", category: str = "", limit: int = 30, offset: int = 0, include_archived: bool = False) -> dict:
         """Search the shared household memory by words, category, content, tags or attributes. Search before creating duplicates. Use short alternative terms if needed. next_offset supports pagination. Expiration is informational; check dates before relying on an old entry."""
@@ -87,19 +89,29 @@ def register_memory_tools(server):
             payload["media_type"]=file.mime_type
         return memory_api("POST",f"/memory/{memory_id}/attachments",json=payload)
 
-    @server.tool(annotations=READ)
+    @server.tool(annotations=READ, meta=PHOTO_TOOL_META)
     def get_memory_attachment(memory_id: int, attachment_id: int) -> ToolResult:
-        """Retrieve the original photo attached to this household memory as image content. Get the memory first to choose its attachment ID. Not a public URL."""
+        """Retrieve and display the original photo attached to this household memory. Get the memory first to choose its attachment ID. The private viewer is populated separately from model-readable metadata; do not assume the photo is missing just because only metadata is visible to the model. No public URL."""
         if memory_id < 1 or attachment_id < 1:
             raise ValueError("Invalid memory or attachment ID")
         result=memory_api("GET",f"/memory/{memory_id}/attachments/{attachment_id}")
         data=result.pop("image_base64",None)
         if result.get("media_type") not in IMAGE_TYPES or not isinstance(data,str) or len(data)>4*((MAX_PHOTO_BYTES+2)//3):
             raise RuntimeError("Unexpected attachment response")
-        return ToolResult(content=[
-            TextContent(type="text",text=json.dumps(result,ensure_ascii=False)),
-            ImageContent(type="image",data=data,mimeType=result["media_type"])
-        ])
+        # Preserve the original bytes and make the display filename match the true MIME type.
+        ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[result["media_type"]]
+        if result.get("filename"):
+            result["filename"]=result["filename"].rsplit(".",1)[0]+"."+ext
+        result["image_returned"]=True
+        result["display"]="The original photo was retrieved; the private photo viewer receives it even if this chat only exposes metadata to the model."
+        return ToolResult(
+            content=[
+                TextContent(type="text",text=json.dumps(result,ensure_ascii=False)),
+                ImageContent(type="image",data=data,mimeType=result["media_type"])
+            ],
+            structured_content=result,
+            meta={"couplehubPhoto":{"data":data,"mimeType":result["media_type"]}}
+        )
 
     @server.tool(annotations=UPDATE)
     def delete_memory_attachment(memory_id: int, attachment_id: int) -> dict:
