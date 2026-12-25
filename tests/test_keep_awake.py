@@ -20,6 +20,9 @@ class KeepAwakeTests(unittest.TestCase):
                 self.assertIn("CoupleHubMemory", page.text)
                 self.assertIn("Teddy", page.text)
                 self.assertIn('src="/keep-awake.js"', page.text)
+                for service in ("hub", "ted"):
+                    for field in ("details", "summary", "reason", "report", "copy", "feedback"):
+                        self.assertIn(f'id="{service}-{field}"', page.text)
                 self.assertIn("connect-src 'self' https://ted-mcp-43yo.onrender.com/health;",
                               page.headers["Content-Security-Policy"])
                 self.assertEqual(page.headers["Cache-Control"], "no-store")
