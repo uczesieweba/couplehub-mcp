@@ -1,24 +1,68 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CoupleHub keep-awake</title>
+  <meta name="robots" content="noindex">
+  <title>Teddy &amp; CoupleHubMemory · Keep awake</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/keep-awake.css">
   <script src="/keep-awake.js" defer></script>
 </head>
 <body>
   <main>
-    <div class="mark" aria-hidden="true">C</div>
-    <h1>CoupleHub keep-awake</h1>
-    <p id="status" role="status" aria-live="polite">Starting…</p>
-    <p id="last-request">Waiting for the first request.</p>
-    <p>Checks the server every 15 minutes from 8 am to 8 pm Melbourne time (including daylight saving). All keep-awake checks, including manual requests, pause overnight and resume automatically in the morning.</p>
+    <header>
+      <div class="bar">
+        <span id="mode" role="status">Starting…</span>
+        <span>Melbourne <time id="clock"></time></span>
+      </div>
+      <h1>Keep awake</h1>
+      <p id="schedule">Every 12–14 minutes from 6 am to midnight, Melbourne time.</p>
+    </header>
+
+    <section aria-label="Service checks">
+      <article>
+        <div class="service">
+          <svg class="teddy" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M8 13a5 5 0 1 1 6-5m4 0a5 5 0 1 1 6 5"/>
+            <ellipse cx="16" cy="18" rx="11" ry="10"/>
+            <path d="M12 16v1m8-1v1m-6 4h4l-2 2z"/>
+          </svg>
+          <h2>Teddy</h2>
+          <span id="ted-status" class="status" role="status">Waiting</span>
+        </div>
+        <dl>
+          <div><dt>Last success</dt><dd id="ted-last">—</dd></div>
+          <div><dt>Next check</dt><dd id="ted-next">—</dd></div>
+        </dl>
+      </article>
+      <article>
+        <div class="service">
+          <svg class="hub" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 27 5.5 16.4C-1.2 9.6 8.3 0 15 6.7l1 1 1-1c6.7-6.7 16.2 2.9 9.5 9.7Z"/>
+            <path d="M10 15h3l2-4 2 8 2-4h3"/>
+          </svg>
+          <h2>CoupleHubMemory</h2>
+          <span id="hub-status" class="status" role="status">Waiting</span>
+        </div>
+        <dl>
+          <div><dt>Last success</dt><dd id="hub-last">—</dd></div>
+          <div><dt>Next check</dt><dd id="hub-next">—</dd></div>
+        </dl>
+      </article>
+    </section>
     <div class="actions">
-      <button id="ping" type="button">Send request now</button>
-      <button id="toggle" type="button">Pause</button>
+      <button id="ping" type="button" disabled>Check now</button>
+      <button id="toggle" type="button" disabled>Pause</button>
     </div>
-    <aside>Keep this tab open while using CoupleHub. Sleeping devices and background tabs can delay checks. This checks server liveness only, not the database or your sign-in. Close or manually pause the page when no longer needed: daytime-only checks can still exhaust the shared Render free-tier allowance.</aside>
+    <p class="note">Leave one tab open. A sleeping device or suspended tab can delay checks.</p>
+    <footer>
+      <span>Both services share 750 free hours per month. A full day uses about 36 hours.</span>
+      <a href="https://dashboard.render.com/billing#included-usage" target="_blank" rel="noopener noreferrer">Check usage<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+        <path d="M4 12 12 4M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg></a>
+    </footer>
+    <noscript>Enable JavaScript to run health checks.</noscript>
   </main>
 </body>
 </html>
