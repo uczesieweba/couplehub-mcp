@@ -10,6 +10,7 @@ from starlette.applications import Starlette
 from oauth_storage import HostidoOAuthStore, derive_key
 from memory_tools import register_memory_tools
 from training_tools import register_training_tools
+from diet_tools import register_diet_tools
 from starlette.responses import PlainTextResponse
 from keep_awake import KEEP_AWAKE_PATHS
 
@@ -70,6 +71,7 @@ def create_protected_server(legacy_tools, provider):
         secure.tool(**kwargs)(fn)
     register_memory_tools(secure)
     register_training_tools(secure)
+    register_diet_tools(secure)
     return secure
 
 def create_app(legacy, legacy_tools, provider_factory=auth_provider):

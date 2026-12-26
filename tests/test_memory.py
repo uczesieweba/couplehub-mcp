@@ -63,6 +63,10 @@ class AppTests(unittest.TestCase):
                         "delete_workout_session", "update_training_programme", "link_exercise_progression",
                         "unlink_exercise_progression", "update_progression_rules"}
             self.assertFalse(public & training)
-            self.assertEqual(private-public,training | {"search_memory","get_memory","save_memory","update_memory","link_memories","archive_memory","upload_memory_attachment","get_memory_attachment","delete_memory_attachment"})
+            diet = {"get_diet_context","get_diet_diary","get_diet_entry","search_common_foods",
+                    "preview_diet_meal","preview_diet_correction","preview_common_food",
+                    "confirm_diet_change","get_diet_operation"}
+            self.assertFalse(public & diet)
+            self.assertEqual(private-public,training | diet | {"search_memory","get_memory","save_memory","update_memory","link_memories","archive_memory","upload_memory_attachment","get_memory_attachment","delete_memory_attachment"})
             self.assertIn("get_meal_calendar",public)
         asyncio.run(verify())
